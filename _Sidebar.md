@@ -1,0 +1,10 @@
+- [Home](Home)
+- [Architecture](Architecture)
+- [CLI and Config](CLI-and-Config)
+- [Web UI and Security](Web-UI-and-Security)
+- [Operations](Operations)
+- [Notifications](Notifications)
+- [Browser Extension](Browser-Extension)
+- [Development](Development)
+
+[README and install](https://github.com/GerardWu100/podcast-downloader#readme)
