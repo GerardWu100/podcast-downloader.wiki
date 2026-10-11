@@ -120,13 +120,40 @@ The checked-in `config.toml` sets:
 trust_x_forwarded_for = true
 ```
 
-Use this only when the app is behind a reverse proxy you control, such as
-Cloudflare Tunnel, and that proxy rewrites client-IP headers correctly.
+**Keep it `true` behind Cloudflare Tunnel; sign-in needs it.** The tunnel
+ends at `cloudflared`, which talks to the app over plain HTTP from one local
+address. Without this setting the app cannot see the real visitor or the
+real scheme:
 
-When that setting is on, the app also honors `X-Forwarded-Proto` and Cloudflare's `CF-Visitor` scheme hint so the session cookie can be marked `Secure` behind HTTPS.
+| | `true` (behind the tunnel) | `false` (behind the tunnel) |
+|---|---|---|
+| Visitor address used by the ban ledger | Each visitor's own address, from `X-Forwarded-For` | `cloudflared`'s address, shared by every visitor |
+| Five wrong passwords from a stranger or a bot | Bans only that stranger | Bans everyone, including you, for 15 minutes |
+| Scheme the app sees | HTTPS, from `CF-Visitor` or `X-Forwarded-Proto` | HTTP |
+| Session cookie | Marked `Secure`, so the browser sends it only over HTTPS | Not marked `Secure` |
+
+The client address is the **last** entry of `X-Forwarded-For`, or the
+connecting socket when that header is absent. The last entry is the one the
+proxy in front of the app added for the visitor it saw. Earlier entries come
+from the visitor's own request and can be anything:
+
+```text
+visitor sends     X-Forwarded-For: 10.9.9.9            (fake)
+Cloudflare adds                    10.9.9.9, 198.51.100.10
+the app uses                                 198.51.100.10
+```
+
+Taking the first entry instead would let an attacker send a new fake address
+with every guess and never be banned.
+
+This works behind one proxy: Cloudflare Tunnel, Caddy, nginx
+(`$proxy_add_x_forwarded_for`), or Traefik. With two proxies in a row, such as
+Cloudflare in front of Caddy, the last entry is the first proxy's address.
+Bans then fall on a Cloudflare edge address instead of the visitor; nothing
+can be spoofed, but strangers who share an edge address share a ban.
 
 If you expose the app directly, set it to `false`. Otherwise clients can fake
-`X-Forwarded-For` and interfere with the ban logic.
+`X-Forwarded-For` and dodge the ban.
 
 ## Residual limits
 
